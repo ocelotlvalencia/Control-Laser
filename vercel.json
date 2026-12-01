@@ -3,7 +3,7 @@
   "outputDirectory": "public",
   "rewrites": [
     { "source": "/diseno", "destination": "/index.html" },
-    { "source": "/taller", "destination": "/index.html" },
-    { "source": "/panel", "destination": "/index.html" }
+    { "source": "/taller", "destination": "/taller.html" },
+    { "source": "/panel", "destination": "/taller.html" }
   ]
 }
