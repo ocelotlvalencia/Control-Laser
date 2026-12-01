@@ -1,26 +1,22 @@
 # Control Laser
 
-Sistema para recibir trabajos DXF/PDF, agrupar archivos por cliente y dar seguimiento entre Dise?o y Taller.
+Aplicación web de RAZAR para recibir archivos DXF y PDF, agruparlos por cliente y dar seguimiento a su estado entre Diseño y Taller.
 
-## Ejecutar localmente en Windows
+## Producción
 
-1. Instala Node.js.
-2. Haz doble clic en `INICIAR.bat`.
-3. Dise?o abre `http://localhost:3000/diseno`; Taller abre `http://localhost:3000/taller`.
-4. La clave del panel local aparece en la ventana del servidor.
+- Diseño: https://control-laser-alpha.vercel.app/diseno.html
+- Taller: https://control-laser-alpha.vercel.app/taller.html
 
-En modo local, pedidos y archivos se guardan en `data/`. El l?mite por archivo es 50 MB.
+La aplicación está preparada para ejecutarse en Vercel. Los metadatos de clientes y pedidos se guardan en Neon PostgreSQL; los archivos se guardan en Vercel Blob privado.
 
-## Publicar en Vercel con Neon
+## Configuración de Vercel
 
-El proyecto sirve la interfaz desde `public/`, ejecuta la API como una Vercel Function y usa PostgreSQL de Neon. Los archivos se suben directamente a Vercel Blob con URLs firmadas de corta duraci?n; deben guardarse en un Blob Store **Private**. Vercel Functions tienen un l?mite de carga por solicitud, as? que la transferencia directa a Blob permite conservar el l?mite de 50 MB.
+El proyecto requiere estas variables en Production (y Preview si se usa):
 
-1. En Vercel, importa `https://github.com/ocelotlvalencia/Control-Laser` como proyecto. Conserva el directorio ra?z y la configuraci?n de `vercel.json`.
-2. En el proyecto de Vercel, instala la integraci?n Neon desde Marketplace. La integraci?n agrega `DATABASE_URL` al entorno.
-3. En **Storage**, crea y conecta un Blob Store con acceso **Private**. Aseg?rate de que el proyecto tenga la variable `BLOB_READ_WRITE_TOKEN`.
-4. En **Settings ? Environment Variables**, agrega `ADMIN_TOKEN` con una clave larga y aleatoria. Puedes generarla con `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"`. Config?rala en Production y Preview.
-5. Vuelve a desplegar el proyecto para aplicar las variables.
+- `DATABASE_URL`: conexión de Neon.
+- `BLOB_READ_WRITE_TOKEN`: token del almacén privado de Blob.
+- `ADMIN_TOKEN`: clave de acceso al panel de Taller.
 
-La primera llamada a la API crea las tablas de clientes, pedidos y trabajos terminados. Luego comparte `https://TU-PROYECTO.vercel.app/diseno` con Dise?o y `https://TU-PROYECTO.vercel.app/taller` con Taller. Para entrar a Taller se usa el valor de `ADMIN_TOKEN`.
+Las tablas se inicializan automáticamente con la primera solicitud a la API. Los archivos PDF y DXF admiten hasta 50 MB.
 
-Vercel guarda los archivos en Blob privado y los metadatos en Neon. Los clientes y pedidos de la instalaci?n local no se migran autom?ticamente; esta instalaci?n se dej? limpia antes de preparar la publicaci?n. Las claves no se guardan en Git.
+Para publicar cambios, actualiza la rama `main` del repositorio de GitHub y espera a que el despliegue en Vercel termine en estado **Ready**.

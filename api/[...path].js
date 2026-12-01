@@ -108,9 +108,6 @@ module.exports = async function handler(req, res) {
   const method = req.method || 'GET';
 
   try {
-    if (route[0] === 'config' && method === 'GET') {
-      return reply(res, 200, { cloudMode: true, maxUploadBytes: MAX_UPLOAD_BYTES });
-    }
     if (route[0] === 'blob-upload-url' && method === 'POST') {
       if (!process.env.BLOB_READ_WRITE_TOKEN && !process.env.VERCEL) return reply(res, 503, { error: 'Conecta un almacén Blob privado de Vercel para habilitar los archivos.' });
       return reply(res, 200, await createUploadUrl(readBody(req)));
