@@ -103,11 +103,27 @@ async function createUploadUrl(body) {
 }
 
 module.exports = async function handler(req, res) {
-  const route = new URL(req.url, 'https://control-laser.vercel.app').pathname
+  const requestUrl = new URL(req.url, 'https://control-laser.vercel.app');
+  const route = requestUrl.pathname
     .replace(/^\/api\/?/, '').split('/').filter(Boolean).map(decodeURIComponent);
   const method = req.method || 'GET';
 
   try {
+    if (route.length === 1 && route[0] === 'order-action') {
+      const id = requestUrl.searchParams.get('id') || '';
+      const action = requestUrl.searchParams.get('action') || '';
+      const actions = {
+        download: ['orders', id, 'archivo'],
+        priority: ['orders', id, 'prioridad'],
+        finish: ['orders', id],
+        cancel: ['mis-pedidos', id]
+      };
+      if (!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(id) || !actions[action]) {
+        return reply(res, 400, { error: 'Acción o pedido inválido.' });
+      }
+      route.splice(0, route.length, ...actions[action]);
+    }
+
     if (route[0] === 'blob-upload-url' && method === 'POST') {
       if (!process.env.BLOB_READ_WRITE_TOKEN && !process.env.VERCEL) return reply(res, 503, { error: 'Conecta un almacén Blob privado de Vercel para habilitar los archivos.' });
       return reply(res, 200, await createUploadUrl(readBody(req)));
