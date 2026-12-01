@@ -1,20 +1,26 @@
 # Control Laser
 
-Recepción sencilla de pedidos de corte: los clientes envían archivos DXF/PDF y el panel privado los ordena por prioridad.
+Sistema para recibir trabajos DXF/PDF, agrupar archivos por cliente y dar seguimiento entre Dise?o y Taller.
 
-## Iniciar en Windows
+## Ejecutar localmente en Windows
 
-1. Instala Node.js si todavía no está instalado.
+1. Instala Node.js.
 2. Haz doble clic en `INICIAR.bat`.
-3. Comparte `http://localhost:3000/diseno` con Diseño para que suba los trabajos. Taller debe abrir `http://localhost:3000/taller`.
-4. Comparte la clave privada del panel solo con quien administra los pedidos. La clave aparece en la ventana del servidor.
+3. Dise?o abre `http://localhost:3000/diseno`; Taller abre `http://localhost:3000/taller`.
+4. La clave del panel local aparece en la ventana del servidor.
 
-Diseño solo tiene acceso al formulario de carga, con selección o arrastre de archivos, una lista de clientes guardados y una sección **Mis envíos** que muestra el estado de los pedidos enviados desde ese navegador. Los nombres de cliente se guardan en `data/clientes.json` para volverlos a seleccionar en próximos envíos. Taller agrupa bajo un mismo cliente los archivos que se envíen usando ese mismo nombre. Diseño puede cancelar sus propios envíos activos desde **Mis envíos**; tras confirmar, se borra el archivo y el pedido desaparece de la cola de Taller. Al descargar un pedido nuevo, cambia automáticamente a **En proceso**. Al marcarlo como terminado, el panel pide confirmación y borra el archivo y el pedido activo; Diseño conserva un recibo de seguimiento marcado **Terminado**. Los pedidos activos y sus archivos se guardan en `data/`.
+En modo local, pedidos y archivos se guardan en `data/`. El l?mite por archivo es 50 MB.
 
-## Acceso desde otros equipos
+## Publicar en Vercel con Neon
 
-En la misma red Wi-Fi/LAN, abre en el otro equipo `http://IP-DE-TU-EQUIPO:3000`. Para obtener la IP local, ejecuta `ipconfig` en Windows y busca la dirección IPv4. Puede ser necesario permitir Node.js en el Firewall de Windows.
+El proyecto sirve la interfaz desde `public/`, ejecuta la API como una Vercel Function y usa PostgreSQL de Neon. Los archivos se suben directamente a Vercel Blob con URLs firmadas de corta duraci?n; deben guardarse en un Blob Store **Private**. Vercel Functions tienen un l?mite de carga por solicitud, as? que la transferencia directa a Blob permite conservar el l?mite de 50 MB.
 
-Para recibir archivos desde fuera de tu red, hay que publicar el servicio en un servidor con dominio y HTTPS. No expongas directamente este equipo a internet sin configurar ese alojamiento.
+1. En Vercel, importa `https://github.com/ocelotlvalencia/Control-Laser` como proyecto. Conserva el directorio ra?z y la configuraci?n de `vercel.json`.
+2. En el proyecto de Vercel, instala la integraci?n Neon desde Marketplace. La integraci?n agrega `DATABASE_URL` al entorno.
+3. En **Storage**, crea y conecta un Blob Store con acceso **Private**. Aseg?rate de que el proyecto tenga la variable `BLOB_READ_WRITE_TOKEN`.
+4. En **Settings ? Environment Variables**, agrega `ADMIN_TOKEN` con una clave larga y aleatoria. Puedes generarla con `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"`. Config?rala en Production y Preview.
+5. Vuelve a desplegar el proyecto para aplicar las variables.
 
-El límite por archivo es 50 MB. Tipos permitidos: `.dxf` y `.pdf`.
+La primera llamada a la API crea las tablas de clientes, pedidos y trabajos terminados. Luego comparte `https://TU-PROYECTO.vercel.app/diseno` con Dise?o y `https://TU-PROYECTO.vercel.app/taller` con Taller. Para entrar a Taller se usa el valor de `ADMIN_TOKEN`.
+
+Vercel guarda los archivos en Blob privado y los metadatos en Neon. Los clientes y pedidos de la instalaci?n local no se migran autom?ticamente; esta instalaci?n se dej? limpia antes de preparar la publicaci?n. Las claves no se guardan en Git.

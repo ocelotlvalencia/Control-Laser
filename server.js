@@ -105,6 +105,7 @@ function receiveUpload(req, res) {
 const server = http.createServer((req, res) => {
   const url = new URL(req.url, 'http://localhost');
   if (req.method === 'GET' && ['/', '/diseno', '/taller', '/panel'].includes(url.pathname)) return sendFile(res, path.join(ROOT, 'public', 'index.html'));
+  if (req.method === 'GET' && url.pathname === '/api/config') return json(res, 200, { cloudMode: false, maxUploadBytes: MAX_SIZE });
   if (req.method === 'GET' && url.pathname === '/razar_logo.svg') return sendFile(res, path.join(ROOT, 'public', 'razar_logo.svg'));
   if (req.method === 'GET' && url.pathname === '/taller.css') return sendFile(res, path.join(ROOT, 'public', 'taller.css'));
   if (req.method === 'GET' && url.pathname === '/diseno.css') return sendFile(res, path.join(ROOT, 'public', 'diseno.css'));
