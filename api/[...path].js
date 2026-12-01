@@ -215,7 +215,9 @@ module.exports = async function handler(req, res) {
       const token = await issueSignedToken({ pathname: order.blob_pathname, operations: ['get'], validUntil });
       const { presignedUrl } = await presignUrl(token, { pathname: order.blob_pathname, operation: 'get', validUntil });
       if (order.estado === 'nuevo') await sql()`UPDATE orders SET estado = 'en proceso' WHERE id = ${order.id} AND estado = 'nuevo'`;
-      return reply(res, 200, { url: presignedUrl });
+      const downloadUrl = new URL(presignedUrl);
+      downloadUrl.searchParams.set('download', '1');
+      return reply(res, 200, { url: downloadUrl.toString() });
     }
 
     return reply(res, 404, { error: 'No encontrado.' });
