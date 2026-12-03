@@ -23,6 +23,7 @@ async function ensureSchema() {
       )`;
       await db`CREATE TABLE IF NOT EXISTS orders (
         id UUID PRIMARY KEY,
+        pedido_id UUID NOT NULL,
         cliente TEXT NOT NULL,
         proyecto TEXT NOT NULL,
         owner_id TEXT NOT NULL,
@@ -34,10 +35,15 @@ async function ensureSchema() {
         notas TEXT NOT NULL DEFAULT '',
         creado TIMESTAMPTZ NOT NULL DEFAULT now()
       )`;
+      await db`ALTER TABLE orders ADD COLUMN IF NOT EXISTS pedido_id UUID`;
+      await db`UPDATE orders SET pedido_id = id WHERE pedido_id IS NULL`;
+      await db`ALTER TABLE orders ALTER COLUMN pedido_id SET NOT NULL`;
       await db`CREATE INDEX IF NOT EXISTS orders_priority_created_idx ON orders (prioridad, creado)`;
       await db`CREATE INDEX IF NOT EXISTS orders_owner_created_idx ON orders (owner_id, creado DESC)`;
+      await db`CREATE INDEX IF NOT EXISTS orders_pedido_idx ON orders (pedido_id)`;
       await db`CREATE TABLE IF NOT EXISTS completed_orders (
         id UUID PRIMARY KEY,
+        pedido_id UUID NOT NULL,
         owner_id TEXT NOT NULL,
         cliente TEXT NOT NULL,
         proyecto TEXT NOT NULL,
@@ -47,7 +53,11 @@ async function ensureSchema() {
         creado TIMESTAMPTZ NOT NULL,
         terminado_en TIMESTAMPTZ NOT NULL DEFAULT now()
       )`;
+      await db`ALTER TABLE completed_orders ADD COLUMN IF NOT EXISTS pedido_id UUID`;
+      await db`UPDATE completed_orders SET pedido_id = id WHERE pedido_id IS NULL`;
+      await db`ALTER TABLE completed_orders ALTER COLUMN pedido_id SET NOT NULL`;
       await db`CREATE INDEX IF NOT EXISTS completed_owner_created_idx ON completed_orders (owner_id, creado DESC)`;
+      await db`CREATE INDEX IF NOT EXISTS completed_pedido_idx ON completed_orders (pedido_id)`;
     })().catch(error => { schemaReady = null; throw error; });
   }
   return schemaReady;
@@ -73,7 +83,7 @@ function adminAllowed(req, res) {
 }
 function publicOrder(row) {
   return {
-    id: row.id, cliente: row.cliente, proyecto: row.proyecto, archivo: row.archivo,
+    id: row.id, pedidoId: row.pedido_id || row.id, cliente: row.cliente, proyecto: row.proyecto, archivo: row.archivo,
     prioridad: row.prioridad, estado: row.estado,
     creado: new Date(row.creado).toISOString(), notas: row.notas || ''
   };
@@ -147,7 +157,7 @@ module.exports = async function handler(req, res) {
     if (route[0] === 'orders' && route.length === 1 && method === 'GET') {
       if (!adminAllowed(req, res)) return;
       await ensureSchema();
-      const rows = await sql()`SELECT id, cliente, proyecto, archivo, prioridad, estado, creado, notas
+      const rows = await sql()`SELECT id, pedido_id, cliente, proyecto, archivo, prioridad, estado, creado, notas
         FROM orders ORDER BY CASE prioridad WHEN 'urgente' THEN 0 WHEN 'normal' THEN 1 ELSE 2 END, creado ASC`;
       return reply(res, 200, rows.map(publicOrder));
     }
@@ -158,13 +168,26 @@ module.exports = async function handler(req, res) {
       const ownerId = String(body.origenId || '').toLowerCase();
       const project = String(body.proyecto || '').trim().slice(0, 100);
       const wantedClient = String(body.cliente || '').trim().replace(/\s+/g, ' ').slice(0, 120);
-      const filename = cleanFilename(body.archivo);
-      const ext = extOf(filename);
-      const blobPathname = String(body.blobPathname || '');
-      const bytes = Number(body.bytes);
+      const pedidoId = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(String(body.pedidoId || ''))
+        ? String(body.pedidoId).toLowerCase() : crypto.randomUUID();
+      const files = Array.isArray(body.archivos) ? body.archivos.map(file => ({
+        filename: cleanFilename(file?.archivo),
+        blobPathname: String(file?.blobPathname || ''),
+        bytes: Number(file?.bytes)
+      })) : [{
+        filename: cleanFilename(body.archivo),
+        blobPathname: String(body.blobPathname || ''),
+        bytes: Number(body.bytes)
+      }];
       const priority = ['urgente', 'normal', 'baja'].includes(body.prioridad) ? body.prioridad : 'normal';
       const notes = String(body.notas || '').trim().slice(0, 1000);
-      if (!idIsValid(ownerId) || !project || !wantedClient || !['.pdf', '.dxf'].includes(ext) || !Number.isSafeInteger(bytes) || bytes < 1 || bytes > MAX_UPLOAD_BYTES || !blobPathname.startsWith(`orders/${ownerId}/`) || extOf(blobPathname) !== ext) {
+      const invalidFile = file => {
+        const ext = extOf(file.filename);
+        return !['.pdf', '.dxf'].includes(ext) || !Number.isSafeInteger(file.bytes) || file.bytes < 1 || file.bytes > MAX_UPLOAD_BYTES ||
+          !file.blobPathname.startsWith(`orders/${ownerId}/`) || extOf(file.blobPathname) !== ext;
+      };
+      if (!idIsValid(ownerId) || !project || !wantedClient || !files.length || files.some(invalidFile) ||
+        new Set(files.map(file => file.blobPathname)).size !== files.length) {
         return reply(res, 400, { error: 'Revisa el cliente, número de proyecto, tipo y tamaño del archivo.' });
       }
       const db = sql();
@@ -172,19 +195,23 @@ module.exports = async function handler(req, res) {
         VALUES (${normalizeName(wantedClient)}, ${wantedClient})
         ON CONFLICT (normalized_name) DO UPDATE SET normalized_name = EXCLUDED.normalized_name
         RETURNING name`;
-      const id = crypto.randomUUID();
-      const rows = await db`INSERT INTO orders (id, cliente, proyecto, owner_id, blob_pathname, archivo, bytes, prioridad, estado, notas)
-        VALUES (${id}, ${client.name}, ${project}, ${ownerId}, ${blobPathname}, ${filename}, ${bytes}, ${priority}, 'nuevo', ${notes})
-        RETURNING id`;
-      return reply(res, 201, { ok: true, id: rows[0].id });
+      const statements = files.map(file => {
+        const id = crypto.randomUUID();
+        return db`INSERT INTO orders (id, pedido_id, cliente, proyecto, owner_id, blob_pathname, archivo, bytes, prioridad, estado, notas)
+          VALUES (${id}, ${pedidoId}, ${client.name}, ${project}, ${ownerId}, ${file.blobPathname}, ${file.filename}, ${file.bytes}, ${priority}, 'nuevo', ${notes})
+          RETURNING id`;
+      });
+      const inserted = await db.transaction(statements);
+      const ids = inserted.flatMap(result => result.map(row => row.id));
+      return reply(res, 201, { ok: true, pedidoId, ids });
     }
 
     if (route[0] === 'mis-pedidos' && route.length === 1 && method === 'GET') {
       await ensureSchema();
       const ownerId = String(req.headers['x-tracking-id'] || '').toLowerCase();
       if (!idIsValid(ownerId)) return reply(res, 400, { error: 'Identificador de seguimiento inválido.' });
-      const active = await sql()`SELECT id, cliente, proyecto, archivo, prioridad, estado, creado, notas FROM orders WHERE owner_id = ${ownerId}`;
-      const done = await sql()`SELECT id, cliente, proyecto, archivo, prioridad, estado, creado, '' AS notas FROM completed_orders WHERE owner_id = ${ownerId}`;
+      const active = await sql()`SELECT id, pedido_id, cliente, proyecto, archivo, prioridad, estado, creado, notas FROM orders WHERE owner_id = ${ownerId}`;
+      const done = await sql()`SELECT id, pedido_id, cliente, proyecto, archivo, prioridad, estado, creado, '' AS notas FROM completed_orders WHERE owner_id = ${ownerId}`;
       return reply(res, 200, [...active, ...done].map(publicOrder).sort((a, b) => b.creado.localeCompare(a.creado)));
     }
 
@@ -206,8 +233,8 @@ module.exports = async function handler(req, res) {
       if (!order) return reply(res, 404, { error: 'Pedido no encontrado.' });
       await del(order.blob_pathname, { access: 'private' });
       await db.transaction([
-        db`INSERT INTO completed_orders (id, owner_id, cliente, proyecto, archivo, prioridad, estado, creado, terminado_en)
-          VALUES (${order.id}, ${order.owner_id}, ${order.cliente}, ${order.proyecto}, ${order.archivo}, ${order.prioridad}, 'terminado', ${order.creado}, now())
+        db`INSERT INTO completed_orders (id, pedido_id, owner_id, cliente, proyecto, archivo, prioridad, estado, creado, terminado_en)
+          VALUES (${order.id}, ${order.pedido_id}, ${order.owner_id}, ${order.cliente}, ${order.proyecto}, ${order.archivo}, ${order.prioridad}, 'terminado', ${order.creado}, now())
           ON CONFLICT (id) DO NOTHING`,
         db`DELETE FROM orders WHERE id = ${order.id}`
       ]);

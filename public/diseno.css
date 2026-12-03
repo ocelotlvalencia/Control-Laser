@@ -28,3 +28,21 @@
 #uploadView .btn { min-width:155px; padding:13px 19px; box-shadow:0 4px 10px #087f8c20; }
 #uploadView .notice { border-radius:9px; }
 @media(max-width:680px) { #uploadView .intro h1 { font-size:28px; }.design-steps { gap:8px; padding:12px 10px; }.design-step { gap:6px; }.design-step>span { width:28px; height:28px; }.design-step small { font-size:9px; }.design-steps>i { min-width:7px; }.design-form { padding:19px; }.format-tag { padding:7px 8px; }.drop-zone { gap:9px; padding:12px; }.browse-chip { display:none; }.tracking-order { align-items:flex-start; flex-wrap:wrap; padding:13px; }.tracking-file-icon { width:37px; height:37px; }.tracking-order-main { width:calc(100% - 55px); flex:1 1 calc(100% - 55px); }.tracking-order-status { flex-direction:row; align-items:center; margin-left:50px; }.tracking-head { align-items:flex-start; } }
+
+.selected-files { display:grid; gap:7px; margin:8px 0 0; padding:0; list-style:none; }
+.selected-files li { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:8px 10px; border:1px solid #e2e9ed; border-radius:8px; background:#fff; color:#50636d; font-size:12px; }
+.selected-files li>span { min-width:0; overflow-wrap:anywhere; }
+.selected-files small { color:#89969d; }
+.remove-file { flex:none; border:0; border-radius:6px; padding:5px 8px; background:#fff0ed; color:#ad4033; font:inherit; font-size:11px; font-weight:700; cursor:pointer; }
+.remove-file:disabled { opacity:.55; cursor:wait; }
+.tracking-pedido { overflow:hidden; border:1px solid #e2e9ed; border-radius:12px; background:#fff; }
+.tracking-pedido-head { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:13px 16px; background:#f8fbfc; border-bottom:1px solid #e9eef1; }
+.tracking-pedido-head h3 { margin:0 0 4px; color:#293d47; font-size:13px; }
+.tracking-pedido-head small,.tracking-pedido-head>span { color:#71818a; font-size:11px; }
+.tracking-pedido-files { display:grid; gap:8px; padding:10px; }
+.tracking-pedido-files .tracking-order { box-shadow:none; }
+.client-pedidos { display:grid; gap:10px; padding:12px; }
+.pedido-group { overflow:hidden; border:1px solid #e9eef1; border-radius:11px; background:#fff; }
+.pedido-group-head { display:flex; justify-content:space-between; gap:12px; padding:10px 13px; color:#516773; background:#f8fbfc; border-bottom:1px solid #e9eef1; font-size:11px; }
+.pedido-group-head span { color:#839098; }
+.pedido-group .client-files { padding:10px; }
