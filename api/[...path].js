@@ -162,6 +162,14 @@ module.exports = async function handler(req, res) {
       return reply(res, 200, rows.map(publicOrder));
     }
 
+    if (route[0] === 'historial' && route.length === 1 && method === 'GET') {
+      if (!adminAllowed(req, res)) return;
+      await ensureSchema();
+      const rows = await sql()`SELECT id, pedido_id, cliente, proyecto, archivo, prioridad, estado, creado, terminado_en
+        FROM completed_orders ORDER BY terminado_en DESC`;
+      return reply(res, 200, rows.map(row => ({ ...publicOrder(row), terminadoEn: new Date(row.terminado_en).toISOString() })));
+    }
+
     if (route[0] === 'orders' && route.length === 1 && method === 'POST') {
       await ensureSchema();
       const body = readBody(req);
