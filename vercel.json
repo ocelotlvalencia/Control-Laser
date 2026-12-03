@@ -1,9 +1,9 @@
 {
   "framework": null,
   "outputDirectory": "public",
-  "rewrites": [
-    { "source": "/diseno", "destination": "/diseno.html" },
-    { "source": "/taller", "destination": "/taller.html" },
-    { "source": "/panel", "destination": "/taller.html" }
+  "redirects": [
+    { "source": "/diseno", "destination": "/diseno.html", "permanent": false },
+    { "source": "/taller", "destination": "/taller.html", "permanent": false },
+    { "source": "/panel", "destination": "/taller.html", "permanent": false }
   ]
 }
